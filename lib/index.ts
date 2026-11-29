@@ -1,6 +1,7 @@
 import { NodeIO, type Document } from "@gltf-transform/core"
 import { mat4, vec3 } from "gl-matrix"
 import Module, { type Manifold, type ManifoldToplevel } from "manifold-3d"
+import { decomposeMeshSolids } from "./decompose-mesh-solids"
 
 export type GlbInput = Uint8Array | ArrayBuffer
 export interface VolumeComparison {
@@ -67,12 +68,9 @@ function solidFromDocument(doc: Document, m: ManifoldToplevel): Manifold {
         triVerts: new Uint32Array(indices),
       })
       meshData.merge()
-      const solid = new m.Manifold(meshData)
-      solids.push(solid)
-      if (solid.status() !== "NoError" || solid.volume() <= 0)
-        throw new Error(
-          `Mesh must be a closed, outward-oriented solid (${solid.status()})`,
-        )
+      for (const shell of decomposeMeshSolids({ meshData, m })) {
+        solids.push(shell)
+      }
     })
     if (!solids.length) throw new Error("GLB contains no solid meshes")
     const union = m.Manifold.union(solids)
